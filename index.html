@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ANYTIME Admin Panel</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #013220, #046d3a);
+    color: white;
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    background: rgba(0,0,0,0.3);
+    text-align: center;
+    padding: 15px;
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  main {
+    padding: 15px;
+  }
+  section {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+  }
+  h2 {
+    border-bottom: 1px solid rgba(255,255,255,0.2);
+    padding-bottom: 5px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+  th, td {
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 8px;
+    text-align: left;
+  }
+  th {
+    background: rgba(0,0,0,0.3);
+  }
+  tr:nth-child(even) {
+    background: rgba(255,255,255,0.05);
+  }
+  button {
+    padding: 6px 12px;
+    background: #00cc66;
+    border: none;
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+    margin-top: 2px;
+  }
+  button.reject { background: #cc3300; }
+  button:hover {
+    opacity: 0.8;
+  }
+  input {
+    width: 70px;
+    padding: 3px;
+    border-radius: 4px;
+    border: none;
+    margin-right: 5px;
+  }
+  .no-data {
+    text-align: center;
+    font-style: italic;
+    color: #ccc;
+  }
+  #loginForm {
+    max-width: 400px;
+    margin: 50px auto;
+    background: rgba(0,0,0,0.3);
+    padding: 20px;
+    border-radius: 10px;
+  }
+  #loginForm input {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 5px;
+    border: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="loginPage">
+  <form id="loginForm" onsubmit="return loginAdmin()">
+    <h2>Admin Login</h2>
+    <input type="text" id="adminUser" placeholder="Username" required>
+    <input type="password" id="adminPass" placeholder="Password" required>
+    <button type="submit">Login</button>
+  </form>
+</div>
+
+<div id="adminPage" style="display:none;">
+  <header>ANYTIME ADMIN PANEL</header>
+  <main>
+    <section>
+      <h2>Registered Users</h2>
+      <table id="usersTable">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Balance (UGX)</th>
+            <th>Referred By</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="usersBody">
+          <tr><td colspan="5" class="no-data">No registered users yet</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Pending Withdrawals</h2>
+      <table id="withdrawTable">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Amount (UGX)</th>
+            <th>Phone</th>
+            <th>Account Name</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="withdrawBody">
+          <tr><td colspan="5" class="no-data">No pending withdrawals</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div style="text-align:center;">
+      <button onclick="logout()">Logout</button>
+    </div>
+  </main>
+</div>
+
+<script>
+  const users = JSON.parse(localStorage.getItem('users')) || {};
+  const withdrawals = JSON.parse(localStorage.getItem('withdrawals')) || [];
+
+  const loginPage = document.getElementById('loginPage');
+  const adminPage = document.getElementById('adminPage');
+
+  const usersBody = document.getElementById('usersBody');
+  const withdrawBody = document.getElementById('withdrawBody');
+
+  function loginAdmin() {
+    const username = document.getElementById('adminUser').value.trim();
+    const password = document.getElementById('adminPass').value.trim();
+    if(username === "sharon" && password === "Amaan"){
+      loginPage.style.display = "none";
+      adminPage.style.display = "block";
+      renderUsers();
+      renderWithdrawals();
+    } else {
+      alert("Incorrect username or password");
+    }
+    return false;
+  }
+
+  function renderUsers() {
+    usersBody.innerHTML = '';
+    if(Object.keys(users).length === 0){
+      usersBody.innerHTML = '<tr><td colspan="5" class="no-data">No registered users yet</td></tr>';
+      return;
+    }
+    Object.values(users).forEach((u, index)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${u.name}</td>
+        <td>${u.phone}</td>
+        <td id="bal-${index}">${u.balance || 0}</td>
+        <td>${u.referrer || 'None'}</td>
+        <td>
+          <input type="number" id="amt-${index}" placeholder="UGX">
+          <button onclick="updateBalance(${index}, 'credit')">Credit</button>
+          <button onclick="updateBalance(${index}, 'deduct')">Deduct</button>
+        </td>
+      `;
+      usersBody.appendChild(tr);
+    });
+  }
+
+  function renderWithdrawals() {
+    withdrawBody.innerHTML = '';
+    if(withdrawals.length === 0){
+      withdrawBody.innerHTML = '<tr><td colspan="5" class="no-data">No pending withdrawals</td></tr>';
+      return;
+    }
+    withdrawals.forEach((w, index)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${w.user}</td>
+        <td>${w.amount}</td>
+        <td>${w.phone}</td>
+        <td>${w.name}</td>
+        <td>
+          <button onclick="approveWithdrawal(${index})">Approve</button>
+          <button class="reject" onclick="rejectWithdrawal(${index})">Reject</button>
+        </td>
+      `;
+      withdrawBody.appendChild(tr);
+    });
+  }
+
+  function updateBalance(index, type){
+    const key = Object.keys(users)[index];
+    const amount = parseInt(document.getElementById(`amt-${index}`).value);
+    if(isNaN(amount) || amount <= 0) return alert("Enter valid amount");
+    if(type==='credit'){
+      users[key].balance += amount;
+    } else {
+      if(users[key].balance < amount) return alert("Insufficient balance to deduct");
+      users[key].balance -= amount;
+    }
+    localStorage.setItem('users', JSON.stringify(users));
+    document.getElementById(`bal-${index}`).textContent = users[key].balance;
+    document.getElementById(`amt-${index}`).value = '';
+    alert("Balance updated successfully!");
+  }
+
+  function approveWithdrawal(index){
+    const w = withdrawals[index];
+    if(users[w.phone].balance < w.amount){
+      alert("User balance insufficient for this withdrawal!");
+      return;
+    }
+    users[w.phone].balance -= w.amount;
+    withdrawals.splice(index, 1);
+    localStorage.setItem('users', JSON.stringify(users));
+    localStorage.setItem('withdrawals', JSON.stringify(withdrawals));
+    alert("Withdrawal approved and balance deducted!");
+    renderUsers();
+    renderWithdrawals();
+  }
+
+  function rejectWithdrawal(index){
+    withdrawals.splice(index, 1);
+    localStorage.setItem('withdrawals', JSON.stringify(withdrawals));
+    alert("Withdrawal rejected!");
+    renderWithdrawals();
+  }
+
+  function logout(){
+    adminPage.style.display = "none";
+    loginPage.style.display = "block";
+  }
+</script>
+</body>
+</html>
